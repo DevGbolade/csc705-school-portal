@@ -1,0 +1,102 @@
+{# Reusable UI pieces. Import with:  {% import "macros.html" as ui %} #}
+
+{% macro csrf() -%}
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro grade(letter, size='') -%}
+{%- if letter -%}<span class="grade grade-{{ letter }} {{ size }}">{{ letter }}</span>
+{%- else -%}<span class="grade grade-none {{ size }}">–</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro status(value) -%}
+{%- if value == 'published' -%}<span class="badge badge-success"><i class="dot"></i>Published</span>
+{%- elif value == 'draft' -%}<span class="badge badge-warning"><i class="dot"></i>Draft</span>
+{%- else -%}<span class="badge badge-neutral"><i class="dot"></i>{{ 'Not scored' if value == 'none' else 'Pending' }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro stat(label, value, icon_name, tone='primary', foot=None, suffix=None) -%}
+<div class="card stat">
+  <span class="stat-icon tone-{{ tone }}">{{ icon(icon_name) }}</span>
+  <div class="stat-body">
+    <div class="stat-label">{{ label }}</div>
+    <div class="stat-value">{{ value }}{% if suffix %}<small>{{ suffix }}</small>{% endif %}</div>
+    {% if foot %}<div class="stat-foot">{{ foot }}</div>{% endif %}
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro ring(value, max=5, size=148, stroke=13, label='', caption='', id='ring') -%}
+{%- set pct = ((value or 0) / max) if max else 0 -%}
+{%- set pct = 1 if pct > 1 else pct -%}
+{%- set r = (size - stroke) / 2 -%}
+{%- set c = 2 * 3.14159265 * r -%}
+<div class="ring" style="--size:{{ size }}px" data-ring data-max="{{ max }}">
+  <svg viewBox="0 0 {{ size }} {{ size }}" aria-hidden="true">
+    <defs>
+      <linearGradient id="{{ id }}-grad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style="stop-color:var(--primary)"/><stop offset="1" style="stop-color:var(--accent)"/>
+      </linearGradient>
+    </defs>
+    <circle cx="{{ size / 2 }}" cy="{{ size / 2 }}" r="{{ r }}" fill="none" class="ring-track" stroke-width="{{ stroke }}"/>
+    <circle cx="{{ size / 2 }}" cy="{{ size / 2 }}" r="{{ r }}" fill="none" class="ring-bar" stroke="url(#{{ id }}-grad)"
+            stroke-width="{{ stroke }}" stroke-linecap="round" stroke-dasharray="{{ '%.2f'|format(c) }}"
+            stroke-dashoffset="{{ '%.2f'|format(c * (1 - pct)) }}" data-c="{{ '%.2f'|format(c) }}"
+            style="--c:{{ '%.2f'|format(c) }}" transform="rotate(-90 {{ size / 2 }} {{ size / 2 }})"/>
+  </svg>
+  <div class="ring-center"><strong data-ring-label>{{ label }}</strong><small>{{ caption }}</small></div>
+</div>
+{%- endmacro %}
+
+{% macro empty(icon_name, title, text='') -%}
+<div class="empty">
+  <div class="empty-icon">{{ icon(icon_name, 26) }}</div>
+  <div class="empty-title">{{ title }}</div>
+  {% if text %}<div class="empty-text">{{ text }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro modal(id, title, subtitle='') -%}
+<dialog class="modal" id="{{ id }}" aria-labelledby="{{ id }}-title">
+  <div class="modal-head">
+    <div>
+      <h3 class="modal-title" id="{{ id }}-title">{{ title }}</h3>
+      {% if subtitle %}<p class="modal-sub">{{ subtitle }}</p>{% endif %}
+    </div>
+    <button type="button" class="icon-btn" data-close aria-label="Close">{{ icon('x', 18) }}</button>
+  </div>
+  {{ caller() }}
+</dialog>
+{%- endmacro %}
+
+{% macro confirm_button(action, label, message, detail='', confirm_label='Remove', icon_name='trash', cls='btn btn-sm btn-danger-soft', hidden=None) -%}
+<form method="post" action="{{ action }}" data-confirm="{{ message }}" data-confirm-detail="{{ detail }}" data-confirm-label="{{ confirm_label }}">
+  {{ csrf() }}
+  {% if hidden %}{% for k, v in hidden.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}{% endif %}
+  <button class="{{ cls }}" title="{{ label }}">{{ icon(icon_name, 16) }}{% if 'btn-icon' not in cls %}<span>{{ label }}</span>{% endif %}</button>
+</form>
+{%- endmacro %}
+
+{% macro distribution(items) -%}
+{%- set top = (items|map(attribute='count')|max) if items else 0 -%}
+<div class="dist">
+  {% for item in items %}
+  <div class="dist-row grade-{{ item.letter }}">
+    {{ grade(item.letter, 'grade-sm') }}
+    <div class="dist-track"><div class="dist-fill" style="width: {{ (100 * item.count / top) if top else 0 }}%"></div></div>
+    <span class="dist-count">{{ item.count }}</span>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro grade_key(scale) -%}
+<div class="grade-key">
+  {% for g in scale %}
+  <div class="grade-key-item">
+    {{ grade(g.letter, 'grade-sm') }}
+    <div><strong>{{ g.min_score }}–{{ g.max_score }}</strong><small>{{ g.grade_point }} pt · {{ g.remark }}</small></div>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}

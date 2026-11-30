@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}page-auth{% endblock %}
+{% block body %}
+<div class="auth">
+  <section class="auth-art" aria-hidden="true">
+    <span class="orb orb-1"></span><span class="orb orb-2"></span><span class="orb orb-3"></span>
+    <div class="auth-grid"></div>
+
+    <div class="auth-brand">
+      <span class="brand-mark">{{ icon('cap') }}</span>
+      <span class="brand-text"><strong>{{ config.APP_NAME }}</strong><small>{{ config.SCHOOL_NAME }}</small></span>
+    </div>
+
+    <div class="auth-pitch">
+      <h2 class="auth-headline">Your whole academic life, <span>in one place.</span></h2>
+      <p class="auth-copy">Register for courses, follow your results as they're published, and plan your GPA — all from one secure portal.</p>
+      <ul class="feature-list">
+        <li><span class="feature-icon">{{ icon('clipboard', 18) }}</span>Course registration with credit-unit checks</li>
+        <li><span class="feature-icon">{{ icon('award', 18) }}</span>Grades, GPA &amp; CGPA calculated for you</li>
+        <li><span class="feature-icon">{{ icon('shield', 18) }}</span>Role-based access for students, lecturers &amp; admins</li>
+      </ul>
+    </div>
+
+    <div class="float-cards">
+      <div class="float-card fc-1">
+        <div class="fc-head"><span class="fc-dot"></span>Result published</div>
+        <div class="fc-row"><div><strong>CSC 705</strong><small>Database Design</small></div><span class="grade grade-A">A</span></div>
+      </div>
+      <div class="float-card fc-2">
+        <small>Current CGPA</small>
+        <strong>4.62</strong>
+        <div class="progress on-glass"><span style="width: 92%"></span></div>
+        <small class="fc-foot">First Class</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-card">
+      <div class="auth-brand auth-brand-mobile">
+        <span class="brand-mark">{{ icon('cap') }}</span>
+        <span class="brand-text"><strong>{{ config.APP_NAME }}</strong><small>{{ config.SCHOOL_NAME }}</small></span>
+      </div>
+      <h1>Welcome back</h1>
+      <p class="lead">Sign in with your matric number, staff number or admin username.</p>
+
+      <form method="post" class="stack" autocomplete="on" id="login-form">
+        {{ ui.csrf() }}
+        <div class="field">
+          <label for="username">Login ID</label>
+          <div class="input-wrap">
+            {{ icon('user', 18) }}
+            <input class="input" id="username" name="username" value="{{ username }}" placeholder="e.g. CSC/2025/001"
+                   autocomplete="username" autocapitalize="characters" spellcheck="false" required autofocus>
+          </div>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            {{ icon('lock', 18) }}
+            <input class="input" id="password" name="password" type="password" placeholder="Your password"
+                   autocomplete="current-password" required>
+            <button type="button" class="input-action" data-toggle-password aria-label="Show password">{{ icon('eye', 18) }}</button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block">Sign in {{ icon('arrow-right', 18) }}</button>
+      </form>
+
+      {% if config.DEMO_MODE %}
+      <div class="demo-box">
+        <div class="demo-head">{{ icon('play', 14) }} Demo accounts — one click to sign in</div>
+        <div class="demo-chips">
+          <button type="button" class="demo-chip" data-fill-login="CSC/2025/001" data-fill-password="Student@123">
+            <span class="demo-icon tone-primary">{{ icon('cap', 18) }}</span>Student
+          </button>
+          <button type="button" class="demo-chip" data-fill-login="CSC/STF/001" data-fill-password="Lecturer@123">
+            <span class="demo-icon tone-violet">{{ icon('book', 18) }}</span>Lecturer
+          </button>
+          <button type="button" class="demo-chip" data-fill-login="admin" data-fill-password="Admin@123">
+            <span class="demo-icon tone-success">{{ icon('shield', 18) }}</span>Admin
+          </button>
+        </div>
+      </div>
+      {% endif %}
+
+      <p class="auth-foot">Forgot your password? Ask the registry (admin) to set a temporary one.</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

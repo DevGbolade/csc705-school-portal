@@ -1,0 +1,79 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Account & security{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Account &amp; security</h1>
+    <p>Your profile and sign-in details.</p>
+  </div>
+</div>
+
+{% if g.user.must_change_password %}
+<div class="alert alert-warning mb">
+  {{ icon('key') }}
+  <div><strong>Set your own password to continue.</strong><br>
+  Your account was created or reset by the registry with a temporary password. Choose a new one below.</div>
+</div>
+{% endif %}
+
+<div class="grid grid-main">
+  <div class="card">
+    <div class="card-head"><div><h3 class="card-title">Change password</h3>
+      <p class="card-sub">At least 8 characters, with a letter and a number.</p></div></div>
+    <form method="post" action="{{ url_for('main.change_password') }}" class="stack">
+      {{ ui.csrf() }}
+      <div class="field">
+        <label for="current_password">Current password</label>
+        <div class="input-wrap">{{ icon('lock', 18) }}
+          <input class="input" type="password" id="current_password" name="current_password" autocomplete="current-password" required>
+          <button type="button" class="input-action" data-toggle-password aria-label="Show password">{{ icon('eye', 18) }}</button>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="new_password">New password</label>
+          <div class="input-wrap">{{ icon('key', 18) }}
+            <input class="input" type="password" id="new_password" name="new_password" autocomplete="new-password" minlength="8" required data-strength>
+          </div>
+          <div class="strength" data-strength-meter><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="field">
+          <label for="confirm_password">Confirm new password</label>
+          <div class="input-wrap">{{ icon('key', 18) }}
+            <input class="input" type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+          </div>
+        </div>
+      </div>
+      <div><button class="btn btn-primary">{{ icon('check', 18) }} Update password</button></div>
+    </form>
+  </div>
+
+  <div class="card profile-card">
+    <div class="profile-top">
+      <span class="avatar avatar-lg">{{ me.name|initials }}</span>
+      <div>
+        <h3>{{ me.name }}</h3>
+        <span class="badge badge-primary">{{ role_label }}</span>
+      </div>
+    </div>
+    <dl class="kv">
+      <dt>Login ID</dt><dd class="mono">{{ g.user.username }}</dd>
+      {% if g.student %}
+      <dt>Department</dt><dd>{{ g.student.department_name }}</dd>
+      <dt>Level</dt><dd>{{ g.student.level }}</dd>
+      <dt>Email</dt><dd>{{ g.student.email or '—' }}</dd>
+      {% elif g.lecturer %}
+      <dt>Department</dt><dd>{{ g.lecturer.department_name }}</dd>
+      <dt>Email</dt><dd>{{ g.lecturer.email }}</dd>
+      {% endif %}
+      <dt>Last sign-in</dt><dd>{{ g.user.last_login_at|dt }}</dd>
+      <dt>Member since</dt><dd>{{ g.user.created_at|dt(false) }}</dd>
+    </dl>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="mt">
+      {{ ui.csrf() }}
+      <button class="btn btn-secondary btn-block">{{ icon('logout', 18) }} Sign out</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

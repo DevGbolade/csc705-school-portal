@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Corrections log{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Corrections log</h1>
+    <p>Every change made to a score after it was published, across all your courses. A database trigger writes these rows — they can't be skipped.</p>
+  </div>
+</div>
+<div class="card flush">
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>When</th><th>Course</th><th>Student</th><th class="center">Change</th></tr></thead>
+      <tbody>
+        {% for a in rows %}
+        <tr>
+          <td><div class="cell-main">{{ a.changed_at|ago }}</div><div class="cell-sub">{{ a.changed_at|dt }}</div></td>
+          <td><a class="cell-main link" href="{{ url_for('lecturer.course', course_id=a.course_id, term=a.term_id) }}">{{ a.course_code }}</a>
+            <div class="cell-sub">{{ a.session|term_short(a.semester) }}</div></td>
+          <td><div class="cell-main">{{ a.full_name }}</div><div class="cell-sub mono">{{ a.matric_number }}</div></td>
+          <td class="center"><span class="change"><s>{{ a.old_score }}</s>{{ icon('arrow-right', 14) }}<strong>{{ a.new_score }}</strong></span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ ui.empty('history', 'No corrections yet', 'If you change a published score, the change shows up here.') }}
+  {% endif %}
+</div>
+{% endblock %}

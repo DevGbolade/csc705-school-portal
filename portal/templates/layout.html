@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="shell">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="sidebar-brand" href="{{ url_for('main.home') }}">
+      <span class="brand-mark">{{ icon('cap') }}</span>
+      <span class="brand-text"><strong>{{ config.APP_NAME }}</strong><small>{{ config.SCHOOL_NAME }}</small></span>
+    </a>
+
+    <nav class="nav">
+      <div class="nav-label">{{ role_label }}</div>
+      {% for item in nav_items %}
+      <a class="nav-link{{ ' active' if item.active }}" href="{{ item.url }}">{{ icon(item.icon) }}<span>{{ item.label }}</span></a>
+      {% endfor %}
+      <div class="nav-label">You</div>
+      <a class="nav-link{{ ' active' if request.endpoint == 'main.account' }}" href="{{ url_for('main.account') }}">{{ icon('user') }}<span>Account &amp; security</span></a>
+    </nav>
+
+    {% if current_term %}
+    <div class="sidebar-term">
+      <span class="sidebar-term-label">Current term</span>
+      <strong>{{ current_term.session }}</strong>
+      <span>{{ current_term.semester }} semester</span>
+      <span class="sidebar-term-status {{ 'open' if current_term.registration_open }}">
+        <i></i>{{ 'Registration open' if current_term.registration_open else 'Registration closed' }}
+      </span>
+    </div>
+    {% endif %}
+
+    <div class="sidebar-foot">
+      <div class="user-card">
+        <span class="avatar">{{ me.name|initials }}</span>
+        <div class="user-meta"><strong>{{ me.name }}</strong><small>{{ me.sub }}</small></div>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="icon-btn" title="Sign out" aria-label="Sign out">{{ icon('logout', 18) }}</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+  <div class="drawer-backdrop" data-drawer-close></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="icon-btn show-mobile" data-drawer-open aria-label="Open menu">{{ icon('menu') }}</button>
+      <div class="topbar-title">
+        <span class="crumb">{{ role_label }}{% block crumb %}{% endblock %}</span>
+        <strong>{{ self.title() }}</strong>
+      </div>
+      <div class="topbar-actions">
+        {% if current_term %}
+        <span class="term-pill hide-mobile">{{ icon('calendar', 16) }}{{ current_term.session }} · {{ current_term.semester }} semester</span>
+        {% endif %}
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch light or dark mode" title="Switch theme">
+          {{ icon('moon', cls='i-moon') }}{{ icon('sun', cls='i-sun') }}
+        </button>
+        <a class="avatar avatar-sm" href="{{ url_for('main.account') }}" title="{{ me.name }}">{{ me.name|initials }}</a>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <nav class="tabbar" aria-label="Quick navigation">
+    {% for item in tab_items %}
+    <a class="tab{{ ' active' if item.active }}" href="{{ item.url }}"><span class="tab-icon">{{ icon(item.icon) }}</span><span>{{ item.short }}</span></a>
+    {% endfor %}
+    {% if role == 'admin' %}
+    <button type="button" class="tab" data-drawer-open><span class="tab-icon">{{ icon('menu') }}</span><span>More</span></button>
+    {% endif %}
+  </nav>
+</div>
+{% endblock %}

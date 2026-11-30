@@ -1,0 +1,95 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Course registration{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Course registration</h1>
+    {% if term %}
+    <p>{{ term.session }} {{ term.semester }} Semester ·
+      {% if term.registration_open %}<span class="badge badge-success"><i class="dot"></i>Open</span>
+      {% else %}<span class="badge badge-neutral"><i class="dot"></i>Closed</span>{% endif %}</p>
+    {% else %}<p>There is no current term set yet.</p>{% endif %}
+  </div>
+</div>
+
+{% if term and not term.registration_open %}
+<div class="alert alert-info mb">{{ icon('info') }}<div>Registration is closed for this term. You can still see what you've registered, but you can't add or drop courses.</div></div>
+{% endif %}
+
+{% if term %}
+<div class="grid grid-main">
+  <div class="card">
+    <div class="card-head wrap">
+      <div><h3 class="card-title">Available courses</h3><p class="card-sub">Your department's courses are listed first.</p></div>
+      <div class="input-wrap search">{{ icon('search', 18) }}
+        <input class="input" type="search" placeholder="Search code, title or lecturer" data-filter="#course-grid .course-card" aria-label="Search courses">
+      </div>
+    </div>
+    {% if available %}
+    <div class="course-grid" id="course-grid">
+      {% for c in available %}
+      {% set over = units + c.credit_units > term.max_units %}
+      <article class="course-card" data-search="{{ c.course_code }} {{ c.course_title }} {{ c.lecturer_name }}">
+        <div class="course-top">
+          <span class="course-code">{{ c.course_code }}</span>
+          <span class="pill">{{ c.credit_units }} unit{{ '' if c.credit_units == 1 else 's' }}</span>
+        </div>
+        <div class="course-title">{{ c.course_title }}</div>
+        <div class="course-meta">
+          <span>{{ icon('user') }}{{ c.lecturer_name or 'Lecturer not assigned' }}</span>
+          <span>{{ icon('users') }}{{ c.enrolled }} registered · {{ c.dept_code }}</span>
+        </div>
+        <form method="post" action="{{ url_for('student.register') }}">
+          {{ ui.csrf() }}
+          <input type="hidden" name="course_id" value="{{ c.course_id }}">
+          <button class="btn btn-sm btn-block {{ 'btn-secondary' if over else 'btn-soft' }}"
+                  {{ 'disabled' if not term.registration_open or over }}
+                  title="{{ 'Over the ' ~ term.max_units ~ '-unit limit' if over else 'Register for this course' }}">
+            {{ icon('lock' if over else 'plus', 16) }} {{ 'Over unit limit' if over else 'Register' }}
+          </button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    <div data-filter-empty hidden>{{ ui.empty('search', 'No courses match your search') }}</div>
+    {% else %}
+    {{ ui.empty('check', "You've registered for every available course") }}
+    {% endif %}
+  </div>
+
+  <div class="card sticky">
+    <div class="card-head"><div><h3 class="card-title">Your registration</h3><p class="card-sub">{{ registered|length }} course{{ '' if registered|length == 1 else 's' }}</p></div></div>
+    {% set pct = (100 * units / term.max_units)|round|int %}
+    <div class="units-meter">
+      <div class="row between"><span class="units-big">{{ units }}<small> / {{ term.max_units }} units</small></span>
+        <span class="small {{ 'text-warning' if pct >= 85 else 'muted' }}">{{ term.max_units - units }} left</span></div>
+      <div class="progress {{ 'warning' if pct >= 85 }}"><span style="width: {{ pct }}%"></span></div>
+    </div>
+    {% if registered %}
+    <ul class="list mt">
+      {% for c in registered %}
+      <li class="list-item">
+        <span class="list-icon">{{ icon('book', 18) }}</span>
+        <div class="list-body">
+          <div class="list-title">{{ c.course_code }} <span class="faint">· {{ c.credit_units }}u</span></div>
+          <div class="list-sub">{{ c.course_title }}</div>
+        </div>
+        {% if c.status == 'published' %}
+          <span class="lock-note" title="Result published — this course can't be dropped">{{ ui.grade(c.letter, 'grade-sm') }}{{ icon('lock', 15) }}</span>
+        {% elif term.registration_open %}
+          {{ ui.confirm_button(url_for('student.drop', registration_id=c.registration_id), 'Drop ' ~ c.course_code,
+               'Drop ' ~ c.course_code ~ '?', 'You can register for it again while registration is open.', 'Drop course',
+               'x', 'btn btn-sm btn-icon btn-ghost') }}
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    {{ ui.empty('clipboard', 'Nothing registered yet', 'Pick courses from the list.') }}
+    {% endif %}
+    <div class="card-note">{{ icon('info', 16) }} Courses with a published result are locked and can't be dropped.</div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

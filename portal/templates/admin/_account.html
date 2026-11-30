@@ -1,0 +1,37 @@
+{# Account status + controls shared by the students and lecturers pages. #}
+{% import "macros.html" as ui %}
+
+{% macro state(row) -%}
+{%- if not row.user_id -%}<span class="badge badge-neutral">No login</span>
+{%- elif not row.is_active -%}<span class="badge badge-danger"><i class="dot"></i>Disabled</span>
+{%- elif row.must_change_password -%}<span class="badge badge-warning"><i class="dot"></i>Temp password</span>
+{%- else -%}<span class="badge badge-success"><i class="dot"></i>Active</span>{%- endif -%}
+{%- if row.user_id %}<div class="cell-sub nowrap">Last in: {{ row.last_login_at|ago }}</div>{% endif -%}
+{%- endmacro %}
+
+{% macro controls(row, back) -%}
+{%- if row.user_id -%}
+<button type="button" class="btn btn-sm btn-icon btn-ghost" data-open="reset-{{ row.user_id }}" title="Set temporary password">{{ icon('key', 16) }}</button>
+{{ ui.confirm_button(url_for('admin.toggle_user', user_id=row.user_id),
+     'Disable sign-in' if row.is_active else 'Enable sign-in',
+     ('Disable sign-in for ' if row.is_active else 'Enable sign-in for ') ~ row.full_name ~ '?',
+     'They will be signed out and blocked from signing in. Their records are kept.' if row.is_active else 'They will be able to sign in again.',
+     'Disable' if row.is_active else 'Enable', 'lock' if row.is_active else 'unlock', 'btn btn-sm btn-icon btn-ghost', {'back': back}) }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro reset_modal(row, back) -%}
+{%- if row.user_id -%}
+{% call ui.modal('reset-' ~ row.user_id, 'Set a temporary password', row.full_name) %}
+<form method="post" action="{{ url_for('admin.reset_password', user_id=row.user_id) }}">
+  {{ ui.csrf() }}
+  <input type="hidden" name="back" value="{{ back }}">
+  <div class="modal-body stack">
+    <div class="alert alert-info">{{ icon('info') }}<div>This also unlocks the account. They'll have to choose a new password when they next sign in.</div></div>
+    <div class="field"><label>Temporary password</label><input class="input" name="password" type="text" minlength="8" placeholder="At least 8 characters, a letter and a number" required></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">{{ icon('key', 18) }} Set password</button></div>
+</form>
+{% endcall %}
+{%- endif -%}
+{%- endmacro %}

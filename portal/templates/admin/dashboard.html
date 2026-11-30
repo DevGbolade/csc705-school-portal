@@ -1,0 +1,114 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<section class="hero hero-dark">
+  <div class="hero-body">
+    <span class="hero-kicker">{{ icon('shield', 16) }} Registry control centre</span>
+    <h1 class="hero-title">{{ greeting() }}, Admin.</h1>
+    <p class="hero-sub">{{ config.SCHOOL_NAME }} · {{ term.session ~ ' ' ~ term.semester ~ ' Semester' if term else 'No current term set' }}</p>
+    <div class="hero-actions">
+      <a class="btn btn-light" href="{{ url_for('admin.students') }}">{{ icon('plus', 18) }} Add student</a>
+      <a class="btn btn-glass" href="{{ url_for('admin.terms') }}">{{ icon('calendar', 18) }} Sessions &amp; terms</a>
+    </div>
+  </div>
+  {% if term and term_stats %}
+  {% set pct = (100 * term_stats.published / term_stats.registrations)|round if term_stats.registrations else 0 %}
+  <div class="hero-side">
+    <div class="hero-side-label">Results published this term</div>
+    <div class="hero-side-value">{{ pct|int }}% <small>· {{ term_stats.published }} of {{ term_stats.registrations }}</small></div>
+    <div class="progress on-glass"><span style="width: {{ pct }}%"></span></div>
+    <div class="hero-side-foot"><span class="status-dot {{ 'open' if term.registration_open }}"></span>
+      Registration {{ 'open' if term.registration_open else 'closed' }} · {{ term_stats.active_students }} students active</div>
+  </div>
+  {% endif %}
+</section>
+
+<div class="grid grid-4">
+  {{ ui.stat('Students', counts.students, 'cap', 'primary', term_stats.active_students ~ ' registered this term' if term_stats else None) }}
+  {{ ui.stat('Lecturers', counts.lecturers, 'users', 'violet', 'Across ' ~ counts.departments ~ ' departments') }}
+  {{ ui.stat('Courses', counts.courses, 'book', 'info', term_stats.registrations ~ ' registrations this term' if term_stats else None) }}
+  {{ ui.stat('Departments', counts.departments, 'building', 'success', 'Academic units') }}
+</div>
+
+<div class="grid grid-3 section">
+  <div class="card">
+    <div class="card-head"><div><h3 class="card-title">Grades this term</h3><p class="card-sub">Published results only</p></div></div>
+    {% if distribution and distribution|sum(attribute='count') %}
+    {{ ui.distribution(distribution) }}
+    {% else %}
+    {{ ui.empty('chart', 'Nothing published yet') }}
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h3 class="card-title">Students by department</h3><p class="card-sub">Current enrolment</p></div>
+      <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.departments') }}">{{ icon('chevron-right', 16) }}</a></div>
+    {% set top_count = (by_dept|map(attribute='students')|max) if by_dept else 0 %}
+    <div class="hbars">
+      {% for d in by_dept %}
+      <div class="hbar">
+        <div class="row between small"><span class="strong">{{ d.name }}</span><span class="muted num">{{ d.students }}</span></div>
+        <div class="progress"><span style="width: {{ (100 * d.students / top_count) if top_count else 0 }}%"></span></div>
+      </div>
+      {% else %}
+      {{ ui.empty('building', 'No departments yet') }}
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h3 class="card-title">Top students</h3><p class="card-sub">By CGPA</p></div></div>
+    {% if top %}
+    <ul class="list">
+      {% for s in top %}
+      <li class="list-item">
+        <span class="rank rank-{{ loop.index }}">{{ loop.index }}</span>
+        <div class="list-body"><div class="list-title">{{ s.full_name }}</div><div class="list-sub mono">{{ s.matric_number }} · {{ s.dept_code }}</div></div>
+        <span class="cgpa-chip">{{ s.cgpa|gp }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    {{ ui.empty('star', 'No published results yet') }}
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-main section">
+  <div class="card flush">
+    <div class="card-head"><div><h3 class="card-title">Recent score corrections</h3><p class="card-sub">Recorded automatically by the <span class="mono">trg_result_audit</span> trigger</p></div></div>
+    {% if corrections %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Student</th><th>Course</th><th class="center">Change</th><th>By</th><th class="right">When</th></tr></thead>
+        <tbody>
+          {% for a in corrections %}
+          <tr>
+            <td class="cell-main">{{ a.full_name }}</td>
+            <td>{{ a.course_code }}</td>
+            <td class="center"><span class="change"><s>{{ a.old_score }}</s>{{ icon('arrow-right', 14) }}<strong>{{ a.new_score }}</strong></span></td>
+            <td class="muted small">{{ a.changed_by_name or '—' }}</td>
+            <td class="right muted small">{{ a.changed_at|ago }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.empty('history', 'No corrections yet') }}
+    {% endif %}
+  </div>
+  <div class="card">
+    <div class="card-head"><h3 class="card-title">Quick actions</h3></div>
+    <div class="quick-grid">
+      <a class="quick" href="{{ url_for('admin.students') }}"><span class="stat-icon tone-primary">{{ icon('cap') }}</span>Students</a>
+      <a class="quick" href="{{ url_for('admin.lecturers') }}"><span class="stat-icon tone-violet">{{ icon('users') }}</span>Lecturers</a>
+      <a class="quick" href="{{ url_for('admin.courses') }}"><span class="stat-icon tone-info">{{ icon('book') }}</span>Courses</a>
+      <a class="quick" href="{{ url_for('admin.terms') }}"><span class="stat-icon tone-warning">{{ icon('calendar') }}</span>Sessions</a>
+      <a class="quick" href="{{ url_for('admin.database') }}"><span class="stat-icon tone-success">{{ icon('database') }}</span>Database</a>
+      <a class="quick" href="{{ url_for('admin.sql') }}"><span class="stat-icon tone-danger">{{ icon('terminal') }}</span>SQL console</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

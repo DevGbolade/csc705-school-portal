@@ -1,0 +1,87 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% import "admin/_account.html" as acct %}
+{% block title %}Lecturers{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Lecturers</h1><p>{{ rows|length }} lecturer{{ '' if rows|length == 1 else 's' }}. Lecturers sign in with their staff number and can only grade courses assigned to them.</p></div>
+  <div class="page-actions"><button type="button" class="btn btn-primary" data-open="add-lecturer">{{ icon('plus', 18) }} Add lecturer</button></div>
+</div>
+
+<div class="card flush">
+  <form method="get" class="toolbar">
+    <div class="input-wrap search">{{ icon('search', 18) }}
+      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Search name, staff no. or email" aria-label="Search lecturers">
+    </div>
+    <button class="btn btn-secondary">Search</button>
+    {% if q %}<a class="btn btn-ghost" href="{{ url_for('admin.lecturers') }}">Clear</a>{% endif %}
+  </form>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Lecturer</th><th>Staff no.</th><th>Department</th><th>Courses</th><th>Account</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+        {% for l in rows %}
+        <tr>
+          <td><div class="cell-person"><span class="avatar avatar-xs tone-violet-bg">{{ l.full_name|initials }}</span>
+            <div><div class="cell-main">{{ l.title ~ ' ' if l.title }}{{ l.full_name }}</div><div class="cell-sub">{{ l.email }}</div></div></div></td>
+          <td class="mono nowrap">{{ l.staff_no }}</td>
+          <td><span class="pill">{{ l.dept_code }}</span></td>
+          <td>{% if l.course_codes %}<div class="chip-list">{% for code in l.course_codes.split(', ') %}<span class="pill pill-primary">{{ code }}</span>{% endfor %}</div>
+            {% else %}<span class="faint small">None assigned</span>{% endif %}</td>
+          <td>{{ acct.state(l) }}</td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn btn-sm btn-icon btn-ghost" data-open="edit-lecturer-{{ l.lecturer_id }}" title="Edit">{{ icon('edit', 16) }}</button>
+              {{ acct.controls(l, 'lecturers') }}
+              {{ ui.confirm_button(url_for('admin.delete_lecturer', lecturer_id=l.lecturer_id), 'Delete', 'Remove ' ~ l.full_name ~ '?',
+                   'Their courses become unassigned. Results they entered are kept.', 'Remove', 'trash', 'btn btn-sm btn-icon btn-ghost danger-hover') }}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ ui.empty('users', 'No lecturers found', 'Try a different search, or add a lecturer.') }}
+  {% endif %}
+</div>
+
+{% for l in rows %}
+{% call ui.modal('edit-lecturer-' ~ l.lecturer_id, 'Edit lecturer', l.full_name) %}
+<form method="post" action="{{ url_for('admin.update_lecturer', lecturer_id=l.lecturer_id) }}">
+  {{ ui.csrf() }}
+  <div class="modal-body form-grid">
+    <div class="field"><label>Title</label><select class="input" name="title"><option value="">—</option>
+      {% for t in titles %}<option {{ 'selected' if t == l.title }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Full name</label><input class="input" name="full_name" value="{{ l.full_name }}" required></div>
+    <div class="field"><label>Staff number</label><input class="input mono" name="staff_no" value="{{ l.staff_no }}" required></div>
+    <div class="field"><label>Email</label><input class="input" type="email" name="email" value="{{ l.email }}" required></div>
+    <div class="field full"><label>Department</label><select class="input" name="department_id">
+      {% for d in departments %}<option value="{{ d.department_id }}" {{ 'selected' if d.department_id == l.department_id }}>{{ d.name }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save changes</button></div>
+</form>
+{% endcall %}
+{{ acct.reset_modal(l, 'lecturers') }}
+{% endfor %}
+
+{% call ui.modal('add-lecturer', 'Add lecturer', 'A login account is created at the same time.') %}
+<form method="post" action="{{ url_for('admin.create_lecturer') }}">
+  {{ ui.csrf() }}
+  <div class="modal-body form-grid">
+    <div class="field"><label for="l-title">Title</label><select class="input" id="l-title" name="title"><option value="">—</option>
+      {% for t in titles %}<option {{ 'selected' if t == 'Dr.' }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="l-name">Full name</label><input class="input" id="l-name" name="full_name" placeholder="e.g. Kemi Adewale" required></div>
+    <div class="field"><label for="l-staff">Staff number</label><input class="input mono" id="l-staff" name="staff_no" placeholder="CSC/STF/003" required></div>
+    <div class="field"><label for="l-email">Email</label><input class="input" id="l-email" type="email" name="email" placeholder="name@example.edu" required></div>
+    <div class="field full"><label for="l-dept">Department</label><select class="input" id="l-dept" name="department_id" required>
+      {% for d in departments %}<option value="{{ d.department_id }}">{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="field full"><label for="l-pass">Temporary password</label><input class="input" id="l-pass" name="password" type="text" minlength="8" placeholder="At least 8 characters, a letter and a number" required>
+      <span class="field-hint">They'll be asked to change it the first time they sign in.</span></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">{{ icon('plus', 18) }} Add lecturer</button></div>
+</form>
+{% endcall %}
+{% endblock %}

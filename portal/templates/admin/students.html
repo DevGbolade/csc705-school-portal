@@ -1,0 +1,92 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% import "admin/_account.html" as acct %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Students</h1><p>{{ rows|length }} student{{ '' if rows|length == 1 else 's' }}{% if q or dept %} match your filters{% endif %}. Each student signs in with their matric number.</p></div>
+  <div class="page-actions"><button type="button" class="btn btn-primary" data-open="add-student">{{ icon('plus', 18) }} Add student</button></div>
+</div>
+
+<div class="card flush">
+  <form method="get" class="toolbar">
+    <div class="input-wrap search">{{ icon('search', 18) }}
+      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Search name, matric or email" aria-label="Search students">
+    </div>
+    <select class="input input-auto" name="department" data-autosubmit aria-label="Filter by department">
+      <option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d.department_id }}" {{ 'selected' if d.department_id == dept }}>{{ d.name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-secondary">Filter</button>
+    {% if q or dept %}<a class="btn btn-ghost" href="{{ url_for('admin.students') }}">Clear</a>{% endif %}
+  </form>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Student</th><th>Matric no.</th><th>Department</th><th class="center">Level</th><th class="center">CGPA</th><th>Account</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+        {% for s in rows %}
+        <tr>
+          <td><div class="cell-person"><span class="avatar avatar-xs">{{ s.full_name|initials }}</span>
+            <div><div class="cell-main">{{ s.full_name }}</div><div class="cell-sub">{{ s.email or 'No email' }}</div></div></div></td>
+          <td class="mono nowrap">{{ s.matric_number }}</td>
+          <td><span class="pill">{{ s.dept_code }}</span></td>
+          <td class="center num">{{ s.level }}</td>
+          <td class="center"><span class="cgpa-chip {{ 'muted' if s.cgpa is none }}">{{ s.cgpa|gp }}</span></td>
+          <td>{{ acct.state(s) }}</td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn btn-sm btn-icon btn-ghost" data-open="edit-student-{{ s.student_id }}" title="Edit">{{ icon('edit', 16) }}</button>
+              {{ acct.controls(s, 'students') }}
+              {{ ui.confirm_button(url_for('admin.delete_student', student_id=s.student_id), 'Delete', 'Remove ' ~ s.full_name ~ '?',
+                   'Their registrations go too. Students with published results are kept.', 'Remove', 'trash', 'btn btn-sm btn-icon btn-ghost danger-hover') }}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  {{ ui.empty('cap', 'No students found', 'Try a different search, or add a student.') }}
+  {% endif %}
+</div>
+
+{% for s in rows %}
+{% call ui.modal('edit-student-' ~ s.student_id, 'Edit student', s.full_name) %}
+<form method="post" action="{{ url_for('admin.update_student', student_id=s.student_id) }}">
+  {{ ui.csrf() }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label>Full name</label><input class="input" name="full_name" value="{{ s.full_name }}" required></div>
+    <div class="field"><label>Matric number</label><input class="input mono" name="matric_number" value="{{ s.matric_number }}" required></div>
+    <div class="field"><label>Email</label><input class="input" type="email" name="email" value="{{ s.email or '' }}"></div>
+    <div class="field"><label>Department</label><select class="input" name="department_id">
+      {% for d in departments %}<option value="{{ d.department_id }}" {{ 'selected' if d.department_id == s.department_id }}>{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Level</label><select class="input" name="level">
+      {% for l in levels %}<option value="{{ l }}" {{ 'selected' if l == s.level }}>{{ l }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save changes</button></div>
+</form>
+{% endcall %}
+{{ acct.reset_modal(s, 'students') }}
+{% endfor %}
+
+{% call ui.modal('add-student', 'Add student', 'A login account is created at the same time.') %}
+<form method="post" action="{{ url_for('admin.create_student') }}">
+  {{ ui.csrf() }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="s-name">Full name</label><input class="input" id="s-name" name="full_name" placeholder="e.g. Ada Okeke" required></div>
+    <div class="field"><label for="s-matric">Matric number</label><input class="input mono" id="s-matric" name="matric_number" placeholder="CSC/2026/001" required></div>
+    <div class="field"><label for="s-email">Email</label><input class="input" id="s-email" type="email" name="email" placeholder="optional"></div>
+    <div class="field"><label for="s-dept">Department</label><select class="input" id="s-dept" name="department_id" required>
+      {% for d in departments %}<option value="{{ d.department_id }}">{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="s-level">Level</label><select class="input" id="s-level" name="level">
+      {% for l in levels %}<option value="{{ l }}" {{ 'selected' if l == 700 }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field full"><label for="s-pass">Temporary password</label><input class="input" id="s-pass" name="password" type="text" minlength="8" placeholder="At least 8 characters, a letter and a number" required>
+      <span class="field-hint">They'll be asked to change it the first time they sign in.</span></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">{{ icon('plus', 18) }} Add student</button></div>
+</form>
+{% endcall %}
+{% endblock %}

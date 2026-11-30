@@ -1,0 +1,67 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Departments{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Departments</h1><p>{{ rows|length }} department{{ '' if rows|length == 1 else 's' }}. A department can only be removed once it has no students, lecturers or courses.</p></div>
+  <div class="page-actions"><button type="button" class="btn btn-primary" data-open="add-department">{{ icon('plus', 18) }} Add department</button></div>
+</div>
+
+{% if rows %}
+<div class="dept-grid">
+  {% for d in rows %}
+  <article class="card dept-card">
+    <div class="row between">
+      <span class="dept-code">{{ d.code }}</span>
+      <div class="actions">
+        <button type="button" class="btn btn-sm btn-icon btn-ghost" data-open="edit-dept-{{ d.department_id }}" title="Edit">{{ icon('edit', 16) }}</button>
+        {{ ui.confirm_button(url_for('admin.delete_department', department_id=d.department_id), 'Delete', 'Remove ' ~ d.name ~ '?',
+             "This can't be undone.", 'Remove', 'trash', 'btn btn-sm btn-icon btn-ghost danger-hover') }}
+      </div>
+    </div>
+    <h3 class="dept-name">{{ d.name }}</h3>
+    <p class="small muted">{{ icon('building', 14) }} {{ d.office_location or 'No office set' }} · {{ icon('cap', 14) }} {{ (d.final_level // 100) }}-year programme</p>
+    <div class="dept-stats">
+      <div><strong>{{ d.students }}</strong><span>Students</span></div>
+      <div><strong>{{ d.lecturers }}</strong><span>Lecturers</span></div>
+      <div><strong>{{ d.courses }}</strong><span>Courses</span></div>
+    </div>
+  </article>
+
+  {% call ui.modal('edit-dept-' ~ d.department_id, 'Edit department', d.name) %}
+  <form method="post" action="{{ url_for('admin.update_department', department_id=d.department_id) }}">
+    {{ ui.csrf() }}
+    <div class="modal-body form-grid">
+      <div class="field full"><label>Name</label><input class="input" name="name" value="{{ d.name }}" required></div>
+      <div class="field"><label>Code</label><input class="input" name="code" value="{{ d.code }}" maxlength="6" required></div>
+      <div class="field"><label>Office location</label><input class="input" name="office_location" value="{{ d.office_location or '' }}"></div>
+      <div class="field full"><label>Programme length (final undergraduate level)</label><select class="input" name="final_level">
+      {% for lvl, label in [(400, '400 level · 4-year programme'), (500, '500 level · 5-year programme'), (600, '600 level · 6-year programme')] %}
+      <option value="{{ lvl }}" {{ 'selected' if lvl == d.final_level }}>{{ label }}</option>{% endfor %}</select>
+      <span class="field-hint">Students at this level aren't promoted further when a new session starts.</span></div>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save changes</button></div>
+  </form>
+  {% endcall %}
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ ui.empty('building', 'No departments yet', 'Add your first department to start adding students, lecturers and courses.') }}</div>
+{% endif %}
+
+{% call ui.modal('add-department', 'Add department', 'Students, lecturers and courses all belong to a department.') %}
+<form method="post" action="{{ url_for('admin.create_department') }}">
+  {{ ui.csrf() }}
+  <div class="modal-body form-grid">
+    <div class="field full"><label for="d-name">Name</label><input class="input" id="d-name" name="name" placeholder="e.g. Computer Science" required></div>
+    <div class="field"><label for="d-code">Code</label><input class="input" id="d-code" name="code" placeholder="e.g. CSC" maxlength="6" required></div>
+    <div class="field"><label for="d-office">Office location</label><input class="input" id="d-office" name="office_location" placeholder="e.g. Block A"></div>
+    <div class="field full"><label>Programme length (final undergraduate level)</label><select class="input" name="final_level">
+      {% for lvl, label in [(400, '400 level · 4-year programme'), (500, '500 level · 5-year programme'), (600, '600 level · 6-year programme')] %}
+      <option value="{{ lvl }}" {{ 'selected' if lvl == 400 }}>{{ label }}</option>{% endfor %}</select>
+      <span class="field-hint">Students at this level aren't promoted further when a new session starts.</span></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">{{ icon('plus', 18) }} Add department</button></div>
+</form>
+{% endcall %}
+{% endblock %}

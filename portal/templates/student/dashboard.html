@@ -1,0 +1,114 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% set s = g.student %}
+<section class="hero">
+  <div class="hero-body">
+    <span class="hero-kicker">{{ icon('sun', 16) }} {{ greeting() }}</span>
+    <h1 class="hero-title">{{ me.first }}, welcome back.</h1>
+    <p class="hero-sub">{{ s.department_name }} · {{ s.level }} Level · <span class="mono">{{ s.matric_number }}</span></p>
+    {% if promotion %}<span class="hero-pill">{{ icon('trend', 15) }} Promoted from {{ promotion.old_level }} to {{ promotion.new_level }} Level for {{ term.session }}</span>{% endif %}
+    <div class="hero-actions">
+      <a class="btn btn-light" href="{{ url_for('student.registration') }}">{{ icon('clipboard', 18) }} Register courses</a>
+      <a class="btn btn-glass" href="{{ url_for('student.results') }}">{{ icon('award', 18) }} Results &amp; transcript</a>
+    </div>
+  </div>
+  {% if term %}
+  <div class="hero-side">
+    <div class="hero-side-label">{{ term.session }} · {{ term.semester }} semester</div>
+    <div class="hero-side-value">{{ units_now }} <small>/ {{ term.max_units }} units</small></div>
+    <div class="progress on-glass"><span style="width: {{ (100 * units_now / term.max_units)|round }}%"></span></div>
+    <div class="hero-side-foot">
+      <span class="status-dot {{ 'open' if term.registration_open }}"></span>
+      {{ 'Registration is open' if term.registration_open else 'Registration is closed' }} · {{ courses|length }} course{{ '' if courses|length == 1 else 's' }}
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<div class="grid grid-4">
+  {{ ui.stat('Cumulative GPA', summary.cgpa|gp, 'trend', 'primary', standing, suffix=' / 5.00') }}
+  {{ ui.stat('Latest term GPA', latest.gpa|gp if latest else '—', 'chart', 'violet', latest.label if latest else 'No published term yet') }}
+  {{ ui.stat('Units completed', summary.units, 'layers', 'info', summary.quality_points ~ ' quality points') }}
+  {{ ui.stat('Courses passed', published.passed ~ ' / ' ~ published.total, 'check', 'success', 'Published results only') }}
+</div>
+
+<div class="grid grid-main section">
+  <div class="card flush">
+    <div class="card-head">
+      <div><h3 class="card-title">This term's courses</h3>
+        <p class="card-sub">{{ term.session ~ ' ' ~ term.semester ~ ' Semester' if term else 'No current term' }}</p></div>
+      <a class="btn btn-sm btn-ghost" href="{{ url_for('student.registration') }}">Manage {{ icon('chevron-right', 16) }}</a>
+    </div>
+    {% if courses %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Course</th><th class="center">Units</th><th>Lecturer</th><th class="right">Result</th></tr></thead>
+        <tbody>
+          {% for c in courses %}
+          <tr>
+            <td><div class="cell-main">{{ c.course_code }}</div><div class="cell-sub">{{ c.course_title }}</div></td>
+            <td class="center num">{{ c.credit_units }}</td>
+            <td class="muted small">{{ c.lecturer_name or 'Unassigned' }}</td>
+            <td class="right">
+              {% if c.status == 'published' %}
+              <div class="result-cell"><span class="num strong">{{ c.score }}</span>{{ ui.grade(c.letter) }}</div>
+              {% else %}{{ ui.status('pending') }}{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ ui.empty('clipboard', "You haven't registered any courses yet", 'Head to course registration to pick your courses for this term.') }}
+    <div class="center pb"><a class="btn btn-primary btn-sm" href="{{ url_for('student.registration') }}">{{ icon('plus', 16) }} Register now</a></div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card cgpa-card">
+      <div class="card-head"><div><h3 class="card-title">Academic standing</h3><p class="card-sub">On the 5-point scale</p></div></div>
+      <div class="cgpa-body">
+        {{ ui.ring(summary.cgpa, 5, 150, 13, summary.cgpa|gp, 'CGPA', 'cgpa-ring') }}
+        <div class="cgpa-meta">
+          <span class="badge badge-primary">{{ standing }}</span>
+          <p class="small muted">{{ summary.units }} units · {{ summary.quality_points }} quality points across {{ terms|length }} term{{ '' if terms|length == 1 else 's' }}.</p>
+        </div>
+      </div>
+      {% if terms %}
+      <div class="divider"></div>
+      <div class="mini-label">GPA by term</div>
+      <div class="bars">
+        {% for t in terms %}
+        <div class="bar-col">
+          <div class="bar" style="height: {{ [6, (t.gpa or 0) / 5 * 100]|max }}%"><span class="bar-value">{{ t.gpa|gp }}</span></div>
+          <span class="bar-label">{{ t.session|term_short(t.semester) }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">Recently published</h3>
+        <a class="btn btn-sm btn-ghost" href="{{ url_for('student.results') }}">All {{ icon('chevron-right', 16) }}</a></div>
+      {% if recent %}
+      <ul class="list">
+        {% for r in recent %}
+        <li class="list-item">
+          {{ ui.grade(r.letter) }}
+          <div class="list-body"><div class="list-title">{{ r.course_code }} · {{ r.course_title }}</div>
+            <div class="list-sub">{{ r.term_label }} · {{ r.published_at|ago }}</div></div>
+          <span class="num strong">{{ r.score }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {{ ui.empty('award', 'No results yet', 'Published results will show up here.') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

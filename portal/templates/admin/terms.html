@@ -1,0 +1,190 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Sessions & terms{% endblock %}
+
+{% block content %}
+{% macro session_fields(name, start, end) %}
+<div class="field full"><label>Session</label>
+  <input class="input mono" name="name" value="{{ name }}" placeholder="2027/2028" pattern="\d{4}/\d{4}" required></div>
+<div class="field"><label>Starts</label><input class="input" type="date" name="start_date" value="{{ start }}" required></div>
+<div class="field"><label>Ends</label><input class="input" type="date" name="end_date" value="{{ end }}" required></div>
+{% endmacro %}
+
+<div class="page-head">
+  <div>
+    <h1>Sessions &amp; terms</h1>
+    <p>Each academic session has a First and a Second semester. Only one semester is current at a time. When you move to a new
+      current semester, the old one's registration closes and its <strong>results lock</strong>, so grades can't change without your say-so.
+      Moving into a new session also <strong>promotes eligible students</strong> to the next level.</p>
+  </div>
+  <div class="page-actions"><button type="button" class="btn btn-primary" data-open="add-session">{{ icon('plus', 18) }} New session</button></div>
+</div>
+
+<div class="rules-strip">
+  <div><span class="stat-icon tone-primary">{{ icon('star', 18) }}</span><div><strong>One current term</strong><small>Students register only in it</small></div></div>
+  <div><span class="stat-icon tone-success">{{ icon('unlock', 18) }}</span><div><strong>Registration window</strong><small>Open and close add/drop</small></div></div>
+  <div><span class="stat-icon tone-warning">{{ icon('lock', 18) }}</span><div><strong>Locked results</strong><small>Enforced by database triggers</small></div></div>
+  <div><span class="stat-icon tone-violet">{{ icon('trend', 18) }}</span><div><strong>Level promotion</strong><small>Once per student per session</small></div></div>
+</div>
+
+<div class="session-list">
+  {% for s in sessions %}
+  <section class="card flush session-card {{ 'is-current' if s.status == 'current' }}">
+    <header class="session-head">
+      <div class="session-title">
+        <span class="session-icon">{{ icon('calendar', 20) }}</span>
+        <div>
+          <h2>{{ s.name }} <span class="session-word">session</span></h2>
+          <p class="session-dates">{{ s.start_date|dt(false) }} → {{ s.end_date|dt(false) }}</p>
+        </div>
+      </div>
+      <div class="row wrap">
+        {% if s.status == 'current' %}<span class="badge badge-primary"><i class="dot"></i>Current session</span>
+        {% elif s.status == 'completed' %}<span class="badge badge-neutral">{{ icon('check', 14) }} Completed</span>
+        {% elif s.status == 'upcoming' %}<span class="badge badge-info"><i class="dot"></i>Upcoming</span>
+        {% else %}<span class="badge badge-neutral"><i class="dot"></i>Not current</span>{% endif %}
+        <div class="actions">
+          <button type="button" class="btn btn-sm btn-icon btn-ghost" data-open="edit-session-{{ s.session_id }}" title="Edit session">{{ icon('edit', 16) }}</button>
+          {% if s.status != 'current' %}
+          {{ ui.confirm_button(url_for('admin.delete_session', session_id=s.session_id), 'Delete session', 'Remove the ' ~ s.name ~ ' session?',
+               'Its two semesters go too. Only possible if nobody registered in it.', 'Remove', 'trash', 'btn btn-sm btn-icon btn-ghost danger-hover') }}
+          {% endif %}
+        </div>
+      </div>
+    </header>
+
+    <div class="semesters">
+      {% for t in s.terms %}
+      <div class="semester {{ 'is-current' if t.is_current }}">
+        <div class="semester-top">
+          <div>
+            <div class="semester-name">{{ t.semester }} semester</div>
+            <div class="term-badges">
+              {% if t.is_current %}<span class="badge badge-primary"><i class="dot"></i>Current</span>{% endif %}
+              {% if t.is_current %}
+                {% if t.registration_open %}<span class="badge badge-success"><i class="dot"></i>Registration open</span>
+                {% else %}<span class="badge badge-neutral"><i class="dot"></i>Registration closed</span>{% endif %}
+              {% endif %}
+              {% if t.results_locked %}<span class="badge badge-warning">{{ icon('lock', 13) }} Results locked</span>
+              {% else %}<span class="badge badge-info">{{ icon('unlock', 13) }} Results open</span>{% endif %}
+            </div>
+          </div>
+        </div>
+        <div class="semester-figures">
+          <div><span>Registrations</span><strong>{{ t.registrations }}</strong></div>
+          <div><span>Published</span><strong>{{ t.published }}</strong></div>
+          <div><span>Unit limit</span><strong>{{ t.max_units }}</strong></div>
+        </div>
+        <div class="semester-actions">
+          {% if t.is_current %}
+            <form method="post" action="{{ url_for('admin.toggle_registration', term_id=t.term_id) }}">{{ ui.csrf() }}
+              <button class="btn btn-sm {{ 'btn-secondary' if t.registration_open else 'btn-soft' }}">{{ icon('lock' if t.registration_open else 'unlock', 16) }} {{ 'Close registration' if t.registration_open else 'Open registration' }}</button></form>
+          {% else %}
+            {{ ui.confirm_button(url_for('admin.make_current', term_id=t.term_id), 'Make current', 'Make ' ~ t.term_label ~ ' the current term?',
+                 "The current term closes registration and its results lock. This term's results unlock. Moving into a new session also promotes eligible students.", 'Make current', 'star', 'btn btn-sm btn-soft') }}
+          {% endif %}
+          {% if t.results_locked %}
+            {{ ui.confirm_button(url_for('admin.toggle_lock', term_id=t.term_id), 'Unlock results', 'Unlock results for ' ~ t.term_label ~ '?',
+                 'Lecturers will be able to change these scores again. Every change to a published score is still logged.', 'Unlock', 'unlock', 'btn btn-sm btn-secondary') }}
+          {% else %}
+            {{ ui.confirm_button(url_for('admin.toggle_lock', term_id=t.term_id), 'Lock results', 'Lock results for ' ~ t.term_label ~ '?',
+                 'Nobody can add, change or clear scores in this term until you unlock it.', 'Lock results', 'lock', 'btn btn-sm btn-secondary') }}
+          {% endif %}
+          <button type="button" class="btn btn-sm btn-icon btn-ghost" data-open="edit-term-{{ t.term_id }}" title="Edit unit limit">{{ icon('edit', 16) }}</button>
+        </div>
+      </div>
+
+      {% call ui.modal('edit-term-' ~ t.term_id, 'Credit-unit limit', t.term_label) %}
+      <form method="post" action="{{ url_for('admin.update_term', term_id=t.term_id) }}">
+        {{ ui.csrf() }}
+        <div class="modal-body"><div class="field"><label>Maximum units per student</label>
+          <input class="input" type="number" name="max_units" min="1" max="40" value="{{ t.max_units }}" required>
+          <span class="field-hint">Enforced by the <span class="mono">trg_registration_credit_cap</span> trigger.</span></div></div>
+        <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save</button></div>
+      </form>
+      {% endcall %}
+      {% endfor %}
+    </div>
+
+    <footer class="promotion">
+      <div class="promotion-info">
+        <span class="stat-icon tone-violet">{{ icon('trend', 18) }}</span>
+        <div>
+          <strong>Level promotion</strong>
+          {% if s.decisions %}
+            <small><span class="text-success">{{ s.promoted }} promoted</span> · {{ s.held }} held · ran {{ s.decisions[0].changed_at|ago }}</small>
+          {% elif not s.has_previous %}
+            <small>First session on record, so there's no earlier session to promote from.</small>
+          {% elif s.status == 'current' %}
+            <small>Not run for this session yet.</small>
+          {% else %}
+            <small>Runs automatically when this session's first semester becomes current.</small>
+          {% endif %}
+        </div>
+      </div>
+      <div class="actions">
+        {% if s.decisions %}
+        <button type="button" class="btn btn-sm btn-secondary" data-open="promo-{{ s.session_id }}">{{ icon('table', 16) }} View report</button>
+        {% endif %}
+        {% if s.status == 'current' and s.has_previous %}
+          {% if s.decisions %}
+          {{ ui.confirm_button(url_for('admin.undo_session_promotion', session_id=s.session_id), 'Undo', 'Undo level promotion for ' ~ s.name ~ '?',
+               "Promoted students go back to their previous level (unless their level was changed since). You can run it again afterwards.",
+               'Undo promotion', 'history', 'btn btn-sm btn-ghost') }}
+          {% else %}
+          {{ ui.confirm_button(url_for('admin.run_promotion', session_id=s.session_id), 'Run promotion', 'Run level promotion for ' ~ s.name ~ '?',
+               'Eligible undergraduates move up one level. Each student is processed once per session.', 'Run promotion', 'trend', 'btn btn-sm btn-soft') }}
+          {% endif %}
+        {% endif %}
+      </div>
+    </footer>
+  </section>
+
+  {% if s.decisions %}
+  {% call ui.modal('promo-' ~ s.session_id, 'Level promotion · ' ~ s.name, s.promoted ~ ' promoted, ' ~ s.held ~ ' held') %}
+  <div class="modal-body">
+    <div class="table-wrap promo-table">
+      <table class="table">
+        <thead><tr><th>Student</th><th class="center">Level</th><th>Outcome</th></tr></thead>
+        <tbody>
+          {% for r in s.decisions %}
+          <tr>
+            <td><div class="cell-main">{{ r.full_name }}</div><div class="cell-sub mono">{{ r.matric_number }}</div></td>
+            <td class="center nowrap num">{% if r.reason == 'promoted' %}{{ r.old_level }} {{ icon('arrow-right', 13) }} <strong>{{ r.new_level }}</strong>{% else %}{{ r.old_level }}{% endif %}</td>
+            <td>{% if r.reason == 'promoted' %}<span class="badge badge-success">{{ icon('check', 13) }} Promoted</span>
+              {% else %}<span class="badge badge-neutral">Held</span><div class="cell-sub">{{ reasons[r.reason] }}</div>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-primary" data-close>Done</button></div>
+  {% endcall %}
+  {% endif %}
+
+  {% call ui.modal('edit-session-' ~ s.session_id, 'Edit session', 'Changing the name updates every semester in it — it is stored once.') %}
+  <form method="post" action="{{ url_for('admin.update_session', session_id=s.session_id) }}">
+    {{ ui.csrf() }}
+    <div class="modal-body form-grid">{{ session_fields(s.name, s.start_date, s.end_date) }}</div>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save changes</button></div>
+  </form>
+  {% endcall %}
+  {% else %}
+  <div class="card">{{ ui.empty('calendar', 'No sessions yet', 'Create a session — its First and Second semesters are added for you.') }}</div>
+  {% endfor %}
+</div>
+
+{% call ui.modal('add-session', 'New academic session', 'Its First and Second semesters are created automatically.') %}
+<form method="post" action="{{ url_for('admin.create_session') }}">
+  {{ ui.csrf() }}
+  <div class="modal-body form-grid">
+    {{ session_fields(suggestion.name, suggestion.start, suggestion.end) }}
+    <div class="field full"><label>Credit-unit limit per semester</label>
+      <input class="input" type="number" name="max_units" min="1" max="40" value="24">
+      <span class="field-hint">You can change it for each semester later.</span></div>
+  </div>
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">{{ icon('plus', 18) }} Create session</button></div>
+</form>
+{% endcall %}
+{% endblock %}

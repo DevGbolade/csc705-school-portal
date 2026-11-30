@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}{{ name }}{% endblock %}
+{% block crumb %} / Database{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('admin.database') }}">{{ icon('chevron-left', 16) }} Database explorer</a>
+<div class="page-head">
+  <div><h1 class="mono">{{ name }}</h1><p>{{ 'View' if is_view else 'Table' }} · {{ total }} row{{ '' if total == 1 else 's' }}</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('admin.sql') }}">{{ icon('terminal', 18) }} Query in SQL console</a></div>
+</div>
+<div class="card flush">
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table table-data">
+      <thead><tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>{% for c in cols %}
+          <td class="{{ 'num' if r[c] is number }}">{% if c in hidden %}<span class="faint">•••••• hidden</span>
+            {% elif r[c] is none %}<span class="null">NULL</span>{% else %}{{ r[c] }}{% endif %}</td>
+        {% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="pager">
+    <span>Page {{ page }} of {{ pages }}</span>
+    <div class="row">
+      {% if page > 1 %}<a class="btn btn-sm btn-secondary" href="{{ url_for('admin.table', name=name, page=page - 1) }}">{{ icon('chevron-left', 16) }} Previous</a>{% endif %}
+      {% if page < pages %}<a class="btn btn-sm btn-secondary" href="{{ url_for('admin.table', name=name, page=page + 1) }}">Next {{ icon('chevron-right', 16) }}</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% else %}
+  {{ ui.empty('table', 'This ' ~ ('view' if is_view else 'table') ~ ' is empty') }}
+  {% endif %}
+</div>
+{% endblock %}

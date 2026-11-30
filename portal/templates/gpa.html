@@ -1,0 +1,92 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}GPA calculator{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>GPA calculator</h1>
+    <p>Pick the grade you expect in each course and watch your GPA and projected CGPA update instantly.</p>
+  </div>
+</div>
+
+<div class="grid grid-main" data-gpa-calc data-points='{{ points|tojson }}' data-bands='{{ bands|tojson }}'>
+  <div class="card flush">
+    <div class="card-head">
+      <div><h3 class="card-title">Courses</h3>
+        <p class="card-sub">{% if g.student %}Pre-filled with this term's courses. Published grades are locked in.{% else %}Add each course with its credit units and grade.{% endif %}</p></div>
+      <button type="button" class="btn btn-sm btn-soft" data-add-row>{{ icon('plus', 16) }} Add course</button>
+    </div>
+    <div class="table-wrap">
+      <table class="table calc-table">
+        <thead><tr><th>Course</th><th class="center">Units</th><th class="center">Grade</th><th class="center">Points</th><th></th></tr></thead>
+        <tbody data-rows>
+          {% for r in rows %}
+          <tr data-gpa-row>
+            <td><input class="input input-sm" name="code" value="{{ r.code }}" placeholder="e.g. CSC 705" aria-label="Course code" {{ 'readonly' if r.locked }}>
+              {% if r.title %}<div class="cell-sub mt-xs">{{ r.title }}</div>{% endif %}</td>
+            <td class="center">
+              <select class="input input-sm units-select" name="units" aria-label="Credit units" {{ 'disabled' if r.locked }}>
+                {% for u in range(1, 7) %}<option value="{{ u }}" {{ 'selected' if u == r.units }}>{{ u }}</option>{% endfor %}
+              </select>
+            </td>
+            <td class="center">
+              <select class="input input-sm grade-select" name="grade" aria-label="Grade" {{ 'disabled' if r.locked }}>
+                <option value="">Pick…</option>
+                {% for s in scale %}<option value="{{ s.letter }}" {{ 'selected' if s.letter == r.grade }}>{{ s.letter }} ({{ s.min_score }}–{{ s.max_score }})</option>{% endfor %}
+              </select>
+            </td>
+            <td class="center num strong" data-row-points>–</td>
+            <td class="right">{% if r.locked %}<span class="faint" title="Published result">{{ icon('lock', 16) }}</span>
+              {% else %}<button type="button" class="btn btn-sm btn-icon btn-ghost" data-remove-row aria-label="Remove row">{{ icon('x', 16) }}</button>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <template data-row-template>
+      <tr data-gpa-row>
+        <td><input class="input input-sm" name="code" placeholder="e.g. CSC 707" aria-label="Course code"></td>
+        <td class="center"><select class="input input-sm units-select" name="units" aria-label="Credit units">
+          {% for u in range(1, 7) %}<option value="{{ u }}" {{ 'selected' if u == 3 }}>{{ u }}</option>{% endfor %}</select></td>
+        <td class="center"><select class="input input-sm grade-select" name="grade" aria-label="Grade"><option value="">Pick…</option>
+          {% for s in scale %}<option value="{{ s.letter }}">{{ s.letter }} ({{ s.min_score }}–{{ s.max_score }})</option>{% endfor %}</select></td>
+        <td class="center num strong" data-row-points>–</td>
+        <td class="right"><button type="button" class="btn btn-sm btn-icon btn-ghost" data-remove-row aria-label="Remove row">{{ icon('x', 16) }}</button></td>
+      </tr>
+    </template>
+  </div>
+
+  <div class="stack sticky">
+    <div class="card calc-result">
+      <div class="calc-ring">
+        {{ ui.ring(0, 5, 170, 14, '0.00', 'Term GPA', 'calc-ring') }}
+      </div>
+      <div class="calc-class"><span class="badge badge-primary" data-out="class">—</span></div>
+      <div class="calc-figures">
+        <div><span>Units</span><strong data-out="units">0</strong></div>
+        <div><span>Quality points</span><strong data-out="qp">0</strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="check"><input type="checkbox" name="include_prior" {{ 'checked' if prior.units }}> Include previous results (projected CGPA)</label>
+      <div class="form-grid mt-sm">
+        <div class="field"><label for="prior_units">Previous units</label>
+          <input class="input input-sm" id="prior_units" name="prior_units" type="number" min="0" value="{{ prior.units }}"></div>
+        <div class="field"><label for="prior_qp">Previous quality points</label>
+          <input class="input input-sm" id="prior_qp" name="prior_qp" type="number" min="0" value="{{ prior.quality_points }}"></div>
+      </div>
+      <div class="projection">
+        <div><span class="summary-label">Projected CGPA</span><div class="projection-value" data-out="cgpa">—</div></div>
+        <span class="badge badge-neutral" data-out="cgpa-class">—</span>
+      </div>
+      {% if g.student %}<p class="small faint mt-sm">{{ icon('info', 14) }} Previous figures come from your published results in earlier terms.</p>{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">Grading key</h3></div>
+      {{ ui.grade_key(scale) }}
+    </div>
+  </div>
+</div>
+{% endblock %}

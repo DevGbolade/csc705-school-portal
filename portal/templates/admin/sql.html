@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}SQL console{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>SQL console</h1><p>Run read-only <span class="mono">SELECT</span> queries against the live database. Writes are blocked by a read-only connection and an authorizer.</p></div>
+</div>
+
+<div class="grid sql-layout">
+  <aside class="card sample-list">
+    <div class="card-head"><div><h3 class="card-title">Report queries</h3><p class="card-sub">From <span class="mono">queries.sql</span> — click to run</p></div></div>
+    <div class="samples">
+      {% for s in samples %}
+      <button type="button" class="sample{{ ' active' if s.sql.strip() == sql_text.strip() }}" data-sql-sample="{{ s.sql }}">
+        <span class="sample-title">{{ s.title }}</span>
+        {% if s.note %}<span class="sample-note">{{ s.note }}</span>{% endif %}
+      </button>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <div class="stack">
+    <form method="post" class="card sql-card" id="sql-form">
+      {{ ui.csrf() }}
+      <div class="sql-head">
+        <span class="sql-dots"><i></i><i></i><i></i></span>
+        <span class="mono small">portal.db · read-only</span>
+        <span class="faint small hide-mobile">Ctrl/⌘ + Enter to run</span>
+      </div>
+      <textarea class="input sql-editor" name="sql" spellcheck="false" aria-label="SQL query" data-sql-editor>{{ sql_text }}</textarea>
+      <div class="row between sql-foot">
+        <span class="small faint">{{ icon('shield', 14) }} SELECT only · max 500 rows · 3-second limit</span>
+        <button class="btn btn-primary">{{ icon('play', 16) }} Run query</button>
+      </div>
+    </form>
+
+    {% if error %}
+    <div class="alert alert-danger">{{ icon('alert') }}<div><strong>Query failed</strong><br><span class="mono small">{{ error }}</span></div></div>
+    {% endif %}
+
+    {% if result %}
+    <div class="card flush">
+      <div class="card-head">
+        <div><h3 class="card-title">Results</h3>
+          <p class="card-sub">{{ result.rows|length }} row{{ '' if result.rows|length == 1 else 's' }}{{ ' (first 500)' if result.truncated }} · {{ result.ms }} ms</p></div>
+      </div>
+      {% if result.rows %}
+      <div class="table-wrap result-wrap">
+        <table class="table table-data">
+          <thead><tr>{% for c in result.cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for r in result.rows %}
+            <tr>{% for v in r %}<td class="{{ 'num' if v is number }}">{% if v is none %}<span class="null">NULL</span>{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      {{ ui.empty('table', 'No rows returned') }}
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

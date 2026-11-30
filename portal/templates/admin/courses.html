@@ -1,0 +1,78 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Courses{% endblock %}
+
+
+{% block content %}
+{% macro course_fields(c=None) %}
+<div class="modal-body form-grid">
+  <div class="field"><label>Course code</label><input class="input mono" name="course_code" value="{{ c.course_code if c else '' }}" placeholder="CSC 713" required></div>
+  <div class="field"><label>Credit units</label><select class="input" name="credit_units">
+    {% for u in range(1, 7) %}<option value="{{ u }}" {{ 'selected' if (c and u == c.credit_units) or (not c and u == 3) }}>{{ u }}</option>{% endfor %}</select></div>
+  <div class="field full"><label>Course title</label><input class="input" name="course_title" value="{{ c.course_title if c else '' }}" placeholder="e.g. Data Mining" required></div>
+  <div class="field"><label>Department</label><select class="input" name="department_id">
+    {% for d in departments %}<option value="{{ d.department_id }}" {{ 'selected' if c and d.department_id == c.department_id }}>{{ d.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label>Lecturer</label><select class="input" name="lecturer_id"><option value="">Unassigned</option>
+    {% for l in lecturers %}<option value="{{ l.lecturer_id }}" {{ 'selected' if c and l.lecturer_id == c.lecturer_id }}>{{ l.title ~ ' ' if l.title }}{{ l.full_name }}</option>{% endfor %}</select></div>
+</div>
+{% endmacro %}
+<div class="page-head">
+  <div><h1>Courses</h1><p>{{ rows|length }} course{{ '' if rows|length == 1 else 's' }}. Assigning a lecturer here gives them access to that course's gradebook.</p></div>
+  <div class="page-actions"><button type="button" class="btn btn-primary" data-open="add-course">{{ icon('plus', 18) }} Add course</button></div>
+</div>
+
+<div class="card flush">
+  <div class="toolbar">
+    <div class="input-wrap search">{{ icon('search', 18) }}
+      <input class="input" type="search" placeholder="Filter courses" data-filter=".course-table tbody tr" aria-label="Filter courses">
+    </div>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table course-table">
+      <thead><tr><th>Course</th><th class="center">Units</th><th>Department</th><th>Lecturer</th><th class="center">This term</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+        {% for c in rows %}
+        <tr data-search="{{ c.course_code }} {{ c.course_title }} {{ c.lecturer_full_name or '' }} {{ c.dept_code }}">
+          <td><div class="cell-main">{{ c.course_code }}</div><div class="cell-sub">{{ c.course_title }}</div></td>
+          <td class="center num">{{ c.credit_units }}</td>
+          <td><span class="pill">{{ c.dept_code }}</span></td>
+          <td>{% if c.lecturer_full_name %}<span class="small">{{ c.title ~ ' ' if c.title }}{{ c.lecturer_full_name }}</span>
+            {% else %}<span class="badge badge-warning">Unassigned</span>{% endif %}</td>
+          <td class="center"><span class="num strong">{{ c.enrolled }}</span> <span class="faint small">/ {{ c.all_time }} all-time</span></td>
+          <td>
+            <div class="actions">
+              <button type="button" class="btn btn-sm btn-icon btn-ghost" data-open="edit-course-{{ c.course_id }}" title="Edit">{{ icon('edit', 16) }}</button>
+              {{ ui.confirm_button(url_for('admin.delete_course', course_id=c.course_id), 'Delete', 'Remove ' ~ c.course_code ~ '?',
+                   'Only possible if no student has ever registered for it.', 'Remove', 'trash', 'btn btn-sm btn-icon btn-ghost danger-hover') }}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div data-filter-empty hidden>{{ ui.empty('search', 'No course matches that filter') }}</div>
+  </div>
+  {% else %}
+  {{ ui.empty('book', 'No courses yet', 'Add a course and assign a lecturer to it.') }}
+  {% endif %}
+</div>
+
+{% for c in rows %}
+{% call ui.modal('edit-course-' ~ c.course_id, 'Edit course', c.course_code ~ ' · ' ~ c.course_title) %}
+<form method="post" action="{{ url_for('admin.update_course', course_id=c.course_id) }}">
+  {{ ui.csrf() }}
+  {{ course_fields(c) }}
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Save changes</button></div>
+</form>
+{% endcall %}
+{% endfor %}
+
+{% call ui.modal('add-course', 'Add course', 'Assign a lecturer now or later.') %}
+<form method="post" action="{{ url_for('admin.create_course') }}">
+  {{ ui.csrf() }}
+  {{ course_fields() }}
+  <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">{{ icon('plus', 18) }} Add course</button></div>
+</form>
+{% endcall %}
+{% endblock %}

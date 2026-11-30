@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Database explorer{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Database explorer</h1><p>The live schema: {{ objects|selectattr('kind', 'eq', 'table')|list|length }} tables, {{ objects|selectattr('kind', 'eq', 'view')|list|length }} views, {{ triggers|length }} triggers. Follow <span class="mono">registration</span> → <span class="mono">result.registration_id</span> to trace a grade.</p></div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('admin.sql') }}">{{ icon('terminal', 18) }} Open SQL console</a></div>
+</div>
+
+<div class="legend">
+  <span><b class="key key-pk">PK</b> primary key</span>
+  <span><b class="key key-fk">FK</b> foreign key → table.column</span>
+  <span><b class="key key-uq">UQ</b> unique</span>
+</div>
+
+<div class="schema-grid">
+  {% for o in objects %}
+  <article class="card schema-card {{ 'is-view' if o.kind == 'view' }}">
+    <div class="schema-head">
+      <div class="row">
+        <span class="schema-icon">{{ icon('table' if o.kind == 'table' else 'eye', 18) }}</span>
+        <div><h3 class="mono">{{ o.name }}</h3><span class="cell-sub">{{ o.kind }} · {{ o.rows }} row{{ '' if o.rows == 1 else 's' }}</span></div>
+      </div>
+      <a class="btn btn-sm btn-ghost" href="{{ url_for('admin.table', name=o.name) }}">Rows {{ icon('chevron-right', 16) }}</a>
+    </div>
+    <ul class="cols">
+      {% for c in o.columns %}
+      <li>
+        {% if c.pk %}<b class="key key-pk">PK</b>{% endif %}
+        {% if c.fk %}<b class="key key-fk">FK</b>{% endif %}
+        {% if c.unique %}<b class="key key-uq">UQ</b>{% endif %}
+        <span class="col-name">{{ c.name }}</span>
+        {% if c.fk %}<span class="fk-target" title="References {{ c.fk }}">→ {{ c.fk.split('.')[0] }}</span>{% endif %}
+        <span class="col-type">{{ c.type|lower }}{{ ' · req' if c.notnull and not c.pk }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    <details class="ddl"><summary>{{ icon('chevron-right', 14) }} Show SQL</summary><pre class="code">{{ o.sql }}</pre></details>
+  </article>
+  {% endfor %}
+</div>
+
+<div class="grid grid-2 section">
+  <div class="card">
+    <div class="card-head"><div><h3 class="card-title">Triggers</h3><p class="card-sub">Business rules the database enforces on its own</p></div></div>
+    <div class="stack-sm">
+      {% for t in triggers %}
+      <details class="ddl ddl-block"><summary>{{ icon('chevron-right', 14) }} <span class="mono">{{ t.name }}</span> <span class="pill">on {{ t.tbl_name }}</span></summary><pre class="code">{{ t.sql }}</pre></details>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div><h3 class="card-title">Indexes</h3><p class="card-sub">Speed up joins and enforce single current term</p></div></div>
+    <div class="stack-sm">
+      {% for i in indexes %}
+      <details class="ddl ddl-block"><summary>{{ icon('chevron-right', 14) }} <span class="mono">{{ i.name }}</span> <span class="pill">on {{ i.tbl_name }}</span></summary><pre class="code">{{ i.sql }}</pre></details>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

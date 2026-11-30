@@ -1,0 +1,84 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Results & transcript{% endblock %}
+{% block content %}
+{% set s = g.student %}
+<div class="print-only print-header">
+  <div class="print-brand">{{ config.SCHOOL_NAME }}</div>
+  <div class="print-title">Statement of Result</div>
+  <div class="print-meta">{{ s.full_name }} · {{ s.matric_number }} · {{ s.department_name }} · {{ s.level }} Level</div>
+</div>
+
+<div class="page-head">
+  <div>
+    <h1>Results &amp; transcript</h1>
+    <p>Only published results count towards your GPA. Pending courses appear once your lecturer publishes them.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn btn-secondary" data-print>{{ icon('printer', 18) }} Print transcript</button>
+  </div>
+</div>
+
+<div class="summary-strip card">
+  <div class="summary-main">
+    {{ ui.ring(summary.cgpa, 5, 116, 11, summary.cgpa|gp, 'CGPA', 'res-ring') }}
+    <div>
+      <div class="summary-label">Class of degree</div>
+      <div class="summary-value">{{ standing }}</div>
+      <div class="small muted">Cumulative across {{ terms|selectattr('gpa')|list|length }} graded term{{ '' if terms|selectattr('gpa')|list|length == 1 else 's' }}</div>
+    </div>
+  </div>
+  <div class="summary-figures">
+    <div><span>Units</span><strong>{{ summary.units }}</strong></div>
+    <div><span>Quality points</span><strong>{{ summary.quality_points }}</strong></div>
+    <div><span>Courses</span><strong>{{ terms|sum(attribute='courses', start=[])|length }}</strong></div>
+  </div>
+</div>
+
+{% for t in terms %}
+<section class="card flush term-card section">
+  <div class="card-head">
+    <div>
+      <h3 class="card-title">{{ t.label }}</h3>
+      <p class="card-sub">{{ t.units_registered }} units registered{% if t.pending %} · {{ t.pending }} pending{% endif %}
+        · {% if t.locked %}<span class="final-note">{{ icon('lock', 13) }} Final</span>{% else %}<span class="faint">In progress</span>{% endif %}</p>
+    </div>
+    <div class="term-figures">
+      <div><span>GPA</span><strong>{{ t.gpa|gp }}</strong></div>
+      <div><span>CGPA</span><strong>{{ t.cgpa|gp }}</strong></div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Code</th><th>Course title</th><th class="center">Units</th><th class="center">Score</th>
+        <th class="center">Grade</th><th class="center">GP</th><th class="right">QP</th></tr></thead>
+      <tbody>
+        {% for c in t.courses %}
+        <tr>
+          <td class="cell-main nowrap">{{ c.course_code }}</td>
+          <td>{{ c.course_title }}</td>
+          <td class="center num">{{ c.credit_units }}</td>
+          {% if c.status == 'published' %}
+          <td class="center num strong">{{ c.score }}</td>
+          <td class="center">{{ ui.grade(c.letter) }}</td>
+          <td class="center num">{{ c.grade_point }}</td>
+          <td class="right num">{{ c.quality_points }}</td>
+          {% else %}
+          <td class="center" colspan="4">{{ ui.status('pending') }}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td colspan="2">Term total (published)</td><td class="center num">{{ t.units }}</td><td colspan="3"></td><td class="right num">{{ t.quality_points }}</td></tr></tfoot>
+    </table>
+  </div>
+</section>
+{% else %}
+<div class="card section">{{ ui.empty('award', 'No results yet', 'Register for courses, and your results will appear here once published.') }}</div>
+{% endfor %}
+
+<div class="card section">
+  <div class="card-head"><div><h3 class="card-title">Grading key</h3><p class="card-sub">GPA = Σ (grade point × units) ÷ Σ units</p></div></div>
+  {{ ui.grade_key(scale) }}
+</div>
+{% endblock %}

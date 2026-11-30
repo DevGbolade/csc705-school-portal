@@ -1,0 +1,131 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}{{ course.course_code }} gradebook{% endblock %}
+{% block crumb %} / Gradebook{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('lecturer.dashboard', term=term.term_id) }}">{{ icon('chevron-left', 16) }} All courses</a>
+<div class="page-head">
+  <div>
+    <h1>{{ course.course_code }} · {{ course.course_title }}</h1>
+    <p>{{ course.department_name }} · {{ course.credit_units }} units · {{ term.session }} {{ term.semester }} Semester</p>
+  </div>
+  <div class="page-actions">
+    <nav class="segmented" aria-label="Choose term">
+      {% for t in terms %}
+      <a href="{{ url_for('lecturer.course', course_id=course.course_id, term=t.term_id) }}" class="{{ 'active' if t.term_id == term.term_id }}">{% if t.results_locked %}{{ icon('lock', 13) }} {% endif %}{{ t.session|term_short(t.semester) }}</a>
+      {% endfor %}
+    </nav>
+    <a class="btn btn-secondary" href="{{ url_for('lecturer.export', course_id=course.course_id, term=term.term_id) }}" download data-no-boost>{{ icon('download', 18) }} CSV</a>
+  </div>
+</div>
+
+{% if term.results_locked %}
+<div class="alert alert-warning mb">{{ icon('lock') }}<div><strong>Results for {{ term.term_label }} are locked.</strong><br>
+  Scores here can't be added or changed. If a correction is needed, ask the registry to unlock this term.</div></div>
+{% endif %}
+
+<div class="grid grid-5">
+  {{ ui.stat('Students', stats.enrolled, 'users', 'primary') }}
+  {{ ui.stat('Published', stats.published ~ ' / ' ~ stats.enrolled, 'send', 'success') }}
+  {{ ui.stat('Average', stats.average if stats.average is not none else '—', 'chart', 'info') }}
+  {{ ui.stat('High / low', (stats.highest ~ ' / ' ~ stats.lowest) if stats.highest is not none else '—', 'trend', 'violet') }}
+  {{ ui.stat('Pass rate', (stats.pass_rate ~ '%') if stats.pass_rate is not none else '—', 'award', 'warning') }}
+</div>
+
+<div class="grid grid-main section">
+  <form method="post" action="{{ url_for('lecturer.save_scores', course_id=course.course_id) }}"
+        class="card flush gradebook" data-gradebook data-scale='{{ scale_json|tojson }}'>
+    {{ ui.csrf() }}
+    <input type="hidden" name="term_id" value="{{ term.term_id }}">
+    <div class="card-head wrap">
+      <div><h3 class="card-title">Score entry</h3>
+        <p class="card-sub">{% if term.results_locked %}Read only — results for this term are locked.{% else %}Type a score (0–100). The grade updates as you type.{% endif %}</p></div>
+      <div class="input-wrap search">{{ icon('search', 18) }}
+        <input class="input" type="search" placeholder="Find a student" data-filter="[data-gradebook] tbody tr" aria-label="Find a student">
+      </div>
+    </div>
+    {% if rows %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>#</th><th>Student</th><th class="center">Score</th><th class="center">Grade</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for r in rows %}
+          <tr data-search="{{ r.full_name }} {{ r.matric_number }}">
+            <td class="faint num">{{ loop.index }}</td>
+            <td>
+              <div class="cell-person">
+                <span class="avatar avatar-xs">{{ r.full_name|initials }}</span>
+                <div><div class="cell-main">{{ r.full_name }}</div><div class="cell-sub mono">{{ r.matric_number }} · {{ r.dept_code }}</div></div>
+              </div>
+            </td>
+            <td class="center">
+              <input class="input score-input" name="score_{{ r.registration_id }}" value="{{ r.score if r.score is not none else '' }}"
+                     data-initial="{{ r.score if r.score is not none else '' }}" inputmode="numeric" maxlength="3"
+                     autocomplete="off" aria-label="Score for {{ r.full_name }}" placeholder="—" {{ 'readonly tabindex=-1' if term.results_locked }}>
+            </td>
+            <td class="center"><span data-grade-chip class="grade {{ 'grade-' ~ r.letter if r.letter else 'grade-none' }}">{{ r.letter or '–' }}</span></td>
+            <td>
+              {{ ui.status(r.status or 'none') }}
+              {% if r.status == 'published' %}<div class="cell-sub">{{ r.published_at|dt }}</div>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div data-filter-empty hidden>{{ ui.empty('search', 'No student matches that search') }}</div>
+    </div>
+    {% if term.results_locked %}
+    <div class="action-bar is-locked"><span class="dirty-count">{{ icon('lock', 16) }} Locked by the registry — read only</span></div>
+    {% else %}
+    <div class="action-bar">
+      <span class="dirty-count" data-dirty-count>{{ icon('check', 16) }} No unsaved changes</span>
+      <div class="row">
+        <button class="btn btn-secondary" name="action" value="save">{{ icon('save', 18) }} Save draft</button>
+        <button class="btn btn-primary" name="action" value="publish"
+                data-confirm-submit="Publish all scored results?"
+                data-confirm-detail="Students will see their grades straight away. Later changes are logged as corrections.">
+          {{ icon('send', 18) }} Publish</button>
+      </div>
+    </div>
+    {% endif %}
+    {% else %}
+    {{ ui.empty('users', 'No students registered', 'Nobody has registered for this course in this term yet.') }}
+    {% endif %}
+  </form>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><div><h3 class="card-title">Grade distribution</h3><p class="card-sub">{{ stats.scored }} scored (drafts included)</p></div></div>
+      {{ ui.distribution(distribution) }}
+    </div>
+    <div class="card">
+      <div class="card-head"><div><h3 class="card-title">Corrections log</h3><p class="card-sub">Changes to published scores</p></div></div>
+      {% if audits %}
+      <ul class="list">
+        {% for a in audits %}
+        <li class="list-item">
+          <span class="list-icon tone-violet">{{ icon('history', 18) }}</span>
+          <div class="list-body">
+            <div class="list-title">{{ a.full_name }}</div>
+            <div class="list-sub">{{ a.changed_at|ago }} · {{ a.changed_by_name or 'Unknown' }}</div>
+          </div>
+          <span class="change"><s>{{ a.old_score }}</s>{{ icon('arrow-right', 14) }}<strong>{{ a.new_score }}</strong></span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {{ ui.empty('history', 'No corrections', 'Edits to published scores will be listed here.') }}
+      {% endif %}
+    </div>
+    <div class="card">
+      <div class="card-head"><h3 class="card-title">How publishing works</h3></div>
+      <ul class="steps">
+        <li><span>1</span><div><strong>Save draft</strong> — only you can see the score.</div></li>
+        <li><span>2</span><div><strong>Publish</strong> — the student sees their grade and it counts towards GPA.</div></li>
+        <li><span>3</span><div><strong>Correct</strong> — edit a published score and save; the change is logged automatically.</div></li>
+        <li><span>{{ icon('lock', 13) }}</span><div><strong>Locked</strong> — when the term ends, the registry locks its results. Nobody can change them until it's unlocked.</div></li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

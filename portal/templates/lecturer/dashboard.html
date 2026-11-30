@@ -1,0 +1,72 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% set l = g.lecturer %}
+<section class="hero hero-violet">
+  <div class="hero-body">
+    <span class="hero-kicker">{{ icon('sun', 16) }} {{ greeting() }}</span>
+    <h1 class="hero-title">{{ me.name }}</h1>
+    <p class="hero-sub">{{ l.department_name }} · <span class="mono">{{ l.staff_no }}</span> · {{ courses|length }} course{{ '' if courses|length == 1 else 's' }} assigned</p>
+    {% if awaiting and term and not term.results_locked %}
+    <div class="hero-actions">
+      <span class="hero-note">{{ icon('alert', 16) }} {{ awaiting }} result{{ '' if awaiting == 1 else 's' }} still to publish this term</span>
+    </div>
+    {% endif %}
+  </div>
+  {% if term %}
+  <div class="hero-side">
+    <div class="hero-side-label">Results published</div>
+    <div class="hero-side-value">{{ published }} <small>/ {{ enrolled }}</small></div>
+    <div class="progress on-glass"><span style="width: {{ (100 * published / enrolled)|round if enrolled else 0 }}%"></span></div>
+    <div class="hero-side-foot">{{ term.session }} · {{ term.semester }} semester</div>
+  </div>
+  {% endif %}
+</section>
+
+<div class="grid grid-4">
+  {{ ui.stat('Courses', courses|length, 'book', 'primary', 'Assigned to you') }}
+  {{ ui.stat('Students', enrolled, 'users', 'info', 'Registered this term') }}
+  {{ ui.stat('Awaiting publication', awaiting, 'clipboard', 'warning', 'Not scored or still draft') }}
+  {{ ui.stat('Corrections logged', corrections, 'history', 'violet', 'Changes after publishing') }}
+</div>
+
+<div class="section-head">
+  <h2>Your courses</h2>
+  <nav class="segmented" aria-label="Choose term">
+    {% for t in terms %}
+    <a href="{{ url_for('lecturer.dashboard', term=t.term_id) }}" class="{{ 'active' if term and t.term_id == term.term_id }}">{% if t.results_locked %}{{ icon('lock', 13) }} {% endif %}{{ t.session|term_short(t.semester) }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
+{% if courses and term %}
+<div class="course-grid course-grid-lg">
+  {% for c in courses %}
+  {% set pct = (100 * c.published / c.enrolled)|round|int if c.enrolled else 0 %}
+  <a class="course-card course-link" href="{{ url_for('lecturer.course', course_id=c.course_id, term=term.term_id) }}">
+    <div class="course-top">
+      <span class="course-code">{{ c.course_code }}</span>
+      {% if term.results_locked %}<span class="badge badge-neutral">{{ icon('lock', 13) }} Locked</span>
+      {% elif c.enrolled and c.published == c.enrolled %}<span class="badge badge-success"><i class="dot"></i>All published</span>
+      {% elif c.enrolled %}<span class="badge badge-warning"><i class="dot"></i>{{ c.enrolled - c.published }} to publish</span>
+      {% else %}<span class="badge badge-neutral"><i class="dot"></i>No students</span>{% endif %}
+    </div>
+    <div class="course-title">{{ c.course_title }}</div>
+    <div class="course-stats">
+      <div><span>Students</span><strong>{{ c.enrolled }}</strong></div>
+      <div><span>Scored</span><strong>{{ c.scored }}</strong></div>
+      <div><span>Average</span><strong>{{ c.avg_score if c.avg_score is not none else '—' }}</strong></div>
+    </div>
+    <div>
+      <div class="row between small muted"><span>Published</span><span>{{ pct }}%</span></div>
+      <div class="progress {{ 'success' if pct == 100 }}"><span style="width: {{ pct }}%"></span></div>
+    </div>
+    <span class="course-cta">{{ 'View results' if term.results_locked else 'Open gradebook' }} {{ icon('arrow-right', 16) }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ ui.empty('book', 'No courses assigned yet', 'The registry assigns lecturers when courses are created.') }}</div>
+{% endif %}
+{% endblock %}
